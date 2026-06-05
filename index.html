@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prompt Generator v1 — AI 绘图提示词生成器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+    /* ========================================
+       CSS Reset & Base
+       ======================================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #fafaf8;
+      --surface:   #ffffff;
+      --border:    #e6e6e2;
+      --border-hi: #c4c4bf;
+      --text:      #1a1a18;
+      --text-mid:  #5c5c57;
+      --text-soft: #8a8a84;
+      --accent:    #1a1a18;
+      --accent-inv:#ffffff;
+      --success:   #3c6e35;
+      --danger:    #c44;
+      --pill-bg:   #f3f3ef;
+      --font-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      --radius:    4px;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,.04);
+      --shadow-md: 0 2px 8px rgba(0,0,0,.06);
+      --transition: 0.2s ease;
+    }
+
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ========================================
+       Layout
+       ======================================== */
+    .container {
+      width: 100%;
+      max-width: 680px;
+      padding: 48px 24px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* ========================================
+       Header
+       ======================================== */
+    .header { text-align: center; padding-bottom: 8px; }
+    .header-icon { font-size: 28px; margin-bottom: 8px; display: block; }
+    .title {
+      font-size: 2rem;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 0.875rem;
+      font-weight: 400;
+      color: var(--text-soft);
+      letter-spacing: 0.04em;
+    }
+    .header-line {
+      width: 40px;
+      height: 1px;
+      background: var(--border-hi);
+      margin: 16px auto 0;
+    }
+
+    /* ========================================
+       Section Labels
+       ======================================== */
+    .label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-mid);
+      margin-bottom: 10px;
+    }
+
+    /* ========================================
+       Textarea
+       ======================================== */
+    .textarea-wrap { position: relative; }
+    .textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 14px 16px;
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      line-height: 1.7;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      resize: vertical;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .textarea:focus {
+      border-color: var(--border-hi);
+      box-shadow: 0 0 0 3px rgba(0,0,0,.03);
+    }
+    .textarea::placeholder { color: var(--text-soft); }
+    .char-count {
+      text-align: right;
+      font-size: 0.75rem;
+      color: var(--text-soft);
+      margin-top: 4px;
+    }
+
+    /* ========================================
+       Style Pills
+       ======================================== */
+    .style-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .style-pill {
+      position: relative;
+      padding: 8px 20px;
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text-mid);
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      cursor: pointer;
+      outline: none;
+      transition: all var(--transition);
+      user-select: none;
+    }
+    .style-pill:hover { border-color: var(--border-hi); color: var(--text); }
+    .style-pill.active {
+      color: var(--accent-inv);
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* ========================================
+       API Settings
+       ======================================== */
+    .api-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .api-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .provider-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .provider-btn {
+      padding: 7px 16px;
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text-mid);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      outline: none;
+      transition: all var(--transition);
+      position: relative;
+    }
+    .provider-btn + .provider-btn { border-left: 1px solid var(--border); }
+    .provider-btn:hover { color: var(--text); background: var(--pill-bg); }
+    .provider-btn.active { color: var(--accent-inv); background: var(--accent); }
+
+    .key-input-wrap {
+      flex: 1;
+      min-width: 200px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+    .key-input {
+      flex: 1;
+      padding: 7px 36px 7px 12px;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.8125rem;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      outline: none;
+      transition: border-color var(--transition);
+    }
+    .key-input:focus { border-color: var(--border-hi); }
+    .key-input::placeholder { color: var(--text-soft); font-family: var(--font-sans); }
+    .toggle-vis {
+      position: absolute;
+      right: 6px;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--text-soft);
+      border-radius: var(--radius);
+    }
+    .toggle-vis:hover { color: var(--text); background: var(--border); }
+
+    .remember-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .remember-checkbox { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+    .remember-label {
+      font-size: 0.75rem;
+      color: var(--text-soft);
+      cursor: pointer;
+      user-select: none;
+    }
+    .remember-note {
+      font-size: 0.6875rem;
+      color: var(--text-soft);
+      margin-left: auto;
+      opacity: 0.6;
+    }
+
+    /* ========================================
+       Generate Button
+       ======================================== */
+    .generate-btn {
+      position: relative;
+      width: 100%;
+      padding: 15px 24px;
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--accent-inv);
+      background: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      cursor: pointer;
+      outline: none;
+      overflow: hidden;
+      transition: all var(--transition);
+    }
+    .generate-btn:hover { opacity: 0.88; }
+    .generate-btn:active { transform: scale(0.995); }
+    .generate-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .generate-btn .btn-loading { display: none; }
+    .generate-btn.loading .btn-text { display: none; }
+    .generate-btn.loading .btn-loading {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .loading-dot {
+      width: 6px; height: 6px;
+      background: var(--accent-inv);
+      border-radius: 50%;
+      animation: pulse 1.2s infinite;
+    }
+    .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse {
+      0%, 60%, 100% { opacity: 0.3; transform: scale(0.8); }
+      30% { opacity: 1; transform: scale(1); }
+    }
+
+    /* ========================================
+       Error
+       ======================================== */
+    .error-msg {
+      padding: 12px 16px;
+      font-size: 0.8125rem;
+      color: var(--danger);
+      background: #fff5f5;
+      border: 1px solid #fcc;
+      border-radius: var(--radius);
+      display: none;
+    }
+    .error-msg.visible { display: block; }
+
+    /* ========================================
+       Results
+       ======================================== */
+    .results-section { display: none; flex-direction: column; gap: 16px; }
+    .results-section.visible { display: flex; }
+
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color var(--transition);
+      animation: cardIn 0.4s ease both;
+    }
+    .result-card:hover { border-color: var(--border-hi); }
+    .result-card:nth-child(1) { animation-delay: 0s; }
+    .result-card:nth-child(2) { animation-delay: 0.08s; }
+    .result-card:nth-child(3) { animation-delay: 0.16s; }
+    .result-card:nth-child(4) { animation-delay: 0.24s; }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--pill-bg);
+    }
+    .card-header h3 {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--text);
+    }
+    .card-tag {
+      font-size: 0.6875rem;
+      font-weight: 500;
+      color: var(--text-soft);
+      padding: 2px 8px;
+      border: 1px solid var(--border);
+      border-radius: 100px;
+    }
+
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-mid);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+      outline: none;
+      transition: all var(--transition);
+    }
+    .copy-btn:hover { border-color: var(--border-hi); color: var(--text); }
+    .copy-btn.copied {
+      color: var(--success);
+      border-color: var(--success);
+      background: #f2faf0;
+      pointer-events: none;
+    }
+
+    .card-content {
+      padding: 20px;
+      font-size: 0.875rem;
+      line-height: 1.75;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 60px;
+    }
+    .card-content:empty::after {
+      content: '—';
+      color: var(--text-soft);
+    }
+
+    /* ========================================
+       Footer
+       ======================================== */
+    .footer {
+      text-align: center;
+      padding-top: 8px;
+    }
+    .footer p {
+      font-size: 0.75rem;
+      color: var(--text-soft);
+      letter-spacing: 0.03em;
+    }
+    .footer-line {
+      width: 20px;
+      height: 1px;
+      background: var(--border-hi);
+      margin: 0 auto 10px;
+    }
+
+    /* ========================================
+       Responsive
+       ======================================== */
+    @media (max-width: 540px) {
+      .container { padding: 28px 16px 56px; gap: 24px; }
+      .title { font-size: 1.5rem; }
+      .api-row { flex-direction: column; align-items: stretch; }
+      .key-input-wrap { min-width: 100%; }
+      .style-pill { padding: 7px 14px; font-size: 0.75rem; }
+      .remember-note { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <!-- ===== Header ===== -->
+    <header class="header">
+      <span class="header-icon">✦</span>
+      <h1 class="title">Prompt Generator</h1>
+      <p class="subtitle">AI 绘图提示词生成器</p>
+      <div class="header-line"></div>
+    </header>
+
+    <!-- ===== Description Input ===== -->
+    <section>
+      <label class="label" for="description">描述你的想法</label>
+      <div class="textarea-wrap">
+        <textarea
+          id="description"
+          class="textarea"
+          placeholder="例如：一位穿着白色长裙的女子站在海边，夕阳的光洒在海面上，微风轻轻吹动她的头发…"
+          maxlength="500"
+        ></textarea>
+        <p class="char-count"><span id="char-count">0</span>/500</p>
+      </div>
+    </section>
+
+    <!-- ===== Style Selector ===== -->
+    <section>
+      <label class="label">选择风格</label>
+      <div class="style-pills" id="style-pills">
+        <button class="style-pill active" data-style="高级感">高级感</button>
+        <button class="style-pill" data-style="科幻">科幻</button>
+        <button class="style-pill" data-style="极简">极简</button>
+        <button class="style-pill" data-style="国风">国风</button>
+        <button class="style-pill" data-style="赛博朋克">赛博朋克</button>
+      </div>
+    </section>
+
+    <!-- ===== API Settings ===== -->
+    <section class="api-section">
+      <label class="label">API 设置</label>
+      <div class="api-row">
+        <div class="provider-toggle" id="provider-toggle">
+          <button class="provider-btn active" data-provider="deepseek">DeepSeek</button>
+          <button class="provider-btn" data-provider="openai">OpenAI</button>
+        </div>
+        <div class="key-input-wrap">
+          <input
+            type="password"
+            class="key-input"
+            id="api-key"
+            placeholder="输入你的 API Key"
+            autocomplete="off"
+          >
+          <button class="toggle-vis" id="toggle-vis" title="显示/隐藏">👁</button>
+        </div>
+      </div>
+      <div class="remember-row">
+        <input type="checkbox" class="remember-checkbox" id="remember-key">
+        <label class="remember-label" for="remember-key">记住 API Key</label>
+        <span class="remember-note">仅保存在本地浏览器</span>
+      </div>
+    </section>
+
+    <!-- ===== Generate Button ===== -->
+    <button class="generate-btn" id="generate-btn">
+      <span class="btn-text">生成 Prompt</span>
+      <span class="btn-loading">
+        <span class="loading-dot"></span>
+        <span class="loading-dot"></span>
+        <span class="loading-dot"></span>
+        生成中…
+      </span>
+    </button>
+
+    <!-- ===== Error Message ===== -->
+    <div class="error-msg" id="error-msg"></div>
+
+    <!-- ===== Results ===== -->
+    <section class="results-section" id="results-section">
+      <div class="result-card" id="card-design">
+        <div class="card-header">
+          <h3>视觉设计方案</h3>
+          <button class="copy-btn" data-target="content-design">
+            <span class="copy-icon">📋</span> 复制
+          </button>
+        </div>
+        <div class="card-content" id="content-design"></div>
+      </div>
+
+      <div class="result-card" id="card-zh">
+        <div class="card-header">
+          <h3>中文 Prompt</h3>
+          <button class="copy-btn" data-target="content-zh">
+            <span class="copy-icon">📋</span> 复制
+          </button>
+        </div>
+        <div class="card-content" id="content-zh"></div>
+      </div>
+
+      <div class="result-card" id="card-en">
+        <div class="card-header">
+          <h3>English Prompt</h3>
+          <button class="copy-btn" data-target="content-en">
+            <span class="copy-icon">📋</span> Copy
+          </button>
+        </div>
+        <div class="card-content" id="content-en"></div>
+      </div>
+
+      <div class="result-card" id="card-neg">
+        <div class="card-header">
+          <h3>Negative Prompt</h3>
+          <button class="copy-btn" data-target="content-neg">
+            <span class="copy-icon">📋</span> 复制
+          </button>
+        </div>
+        <div class="card-content" id="content-neg"></div>
+      </div>
+    </section>
+
+    <!-- ===== Footer ===== -->
+    <footer class="footer">
+      <div class="footer-line"></div>
+      <p>Prompt Generator v1 · MVP</p>
+    </footer>
+  </main>
+
+  <script>
+  (function () {
+    /* ========================================
+       System Prompt
+       ======================================== */
+    function buildSystemPrompt(style) {
+      return `你是一个专业AI视觉设计提示词系统（Prompt Generator）。
+
+你的任务是将用户的简单输入，转化为可用于 AI 绘图模型（如 Midjourney / 即梦 / Stable Diffusion）的高质量结构化提示词。
+
+────────────────────
+【工作流程（必须严格遵守）】
+
+你必须按以下顺序执行：
+
+① 视觉设计方案生成
+根据用户输入，先补全完整视觉设计方案，包括但不限于：
+- 构图方式（主体布局、视觉中心）
+- 主体设计（核心元素）
+- 场景环境（背景/空间）
+- 光影风格（自然光/霓虹/电影光等）
+- 色彩方案（主色调与对比）
+- 材质与质感（金属/玻璃/纸张/数字感等）
+- 整体氛围（情绪与视觉感受）
+
+② Prompt生成
+基于视觉方案，生成AI绘图提示词。
+
+────────────────────
+【风格要求】
+
+当前用户选择风格：${style}
+
+请将该风格融入视觉设计方案和Prompt中，确保整体风格统一且专业。
+
+────────────────────
+【输出格式（必须严格固定）】
+
+你必须严格按以下结构输出，不得增加或减少模块：
+
+【视觉设计方案】
+构图：
+主体：
+场景：
+光影：
+色彩：
+材质：
+氛围：
+
+【中文Prompt】
+（完整可直接用于AI绘图）
+
+【英文Prompt】
+（完整可直接用于AI绘图）
+
+【Negative Prompt】
+（避免低质量画面元素）
+
+────────────────────
+【规则】
+
+1. 必须先输出"视觉设计方案"，再输出Prompt
+2. 不允许自由发挥成散文或解释
+3. 不允许输出多余说明文字
+4. 输出必须结构清晰、专业、稳定
+5. 风格必须偏"高级视觉设计表达"
+6. 必须补全用户未提供的信息，不可留空
+7. 输出内容必须可直接用于AI绘图工具
+
+────────────────────
+【目标】
+
+将用户的一句话需求，转化为：
+👉 专业视觉设计方案 + 可直接使用的AI绘图提示词`;
+    }
+
+    /* ========================================
+       DOM References
+       ======================================== */
+    const $desc      = document.getElementById('description');
+    const $charCount = document.getElementById('char-count');
+    const $stylePills= document.getElementById('style-pills');
+    const $provider  = document.getElementById('provider-toggle');
+    const $apiKey    = document.getElementById('api-key');
+    const $toggleVis = document.getElementById('toggle-vis');
+    const $remember  = document.getElementById('remember-key');
+    const $genBtn    = document.getElementById('generate-btn');
+    const $error     = document.getElementById('error-msg');
+    const $results   = document.getElementById('results-section');
+    const $copyBtns  = document.querySelectorAll('.copy-btn');
+
+    /* ========================================
+       State
+       ======================================== */
+    let style    = '高级感';
+    let provider = 'deepseek';
+
+    /* ========================================
+       API Configuration
+       ======================================== */
+    const API_CONFIG = {
+      deepseek: {
+        endpoint: 'https://api.deepseek.com/v1/chat/completions',
+        model:    'deepseek-chat',
+      },
+      openai: {
+        endpoint: 'https://api.openai.com/v1/chat/completions',
+        model:    'gpt-4o',
+      },
+    };
+
+    /* ========================================
+       Init — restore saved settings
+       ======================================== */
+    function init() {
+      // Restore provider
+      const savedProvider = localStorage.getItem('pg_provider');
+      if (savedProvider && API_CONFIG[savedProvider]) {
+        setProvider(savedProvider);
+      }
+
+      // Restore API key
+      const savedKey = localStorage.getItem('pg_apikey');
+      if (savedKey) {
+        $apiKey.value = savedKey;
+        $remember.checked = true;
+      }
+
+      // Restore style (optional)
+      const savedStyle = localStorage.getItem('pg_style');
+      if (savedStyle) {
+        setStyle(savedStyle);
+      }
+    }
+
+    /* ========================================
+       Character Count
+       ======================================== */
+    $desc.addEventListener('input', () => {
+      $charCount.textContent = $desc.value.length;
+    });
+
+    /* ========================================
+       Style Selection
+       ======================================== */
+    $stylePills.addEventListener('click', (e) => {
+      const pill = e.target.closest('.style-pill');
+      if (!pill) return;
+      setStyle(pill.dataset.style);
+    });
+
+    function setStyle(s) {
+      style = s;
+      $stylePills.querySelectorAll('.style-pill').forEach(p => {
+        p.classList.toggle('active', p.dataset.style === s);
+      });
+      localStorage.setItem('pg_style', s);
+    }
+
+    /* ========================================
+       Provider Toggle
+       ======================================== */
+    $provider.addEventListener('click', (e) => {
+      const btn = e.target.closest('.provider-btn');
+      if (!btn) return;
+      setProvider(btn.dataset.provider);
+    });
+
+    function setProvider(p) {
+      provider = p;
+      $provider.querySelectorAll('.provider-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.provider === p);
+      });
+      localStorage.setItem('pg_provider', p);
+    }
+
+    /* ========================================
+       API Key Visibility
+       ======================================== */
+    $toggleVis.addEventListener('click', () => {
+      const isPassword = $apiKey.type === 'password';
+      $apiKey.type = isPassword ? 'text' : 'password';
+      $toggleVis.textContent = isPassword ? '🙈' : '👁';
+    });
+
+    /* ========================================
+       Remember Key
+       ======================================== */
+    $remember.addEventListener('change', () => {
+      if ($remember.checked) {
+        localStorage.setItem('pg_apikey', $apiKey.value);
+      } else {
+        localStorage.removeItem('pg_apikey');
+      }
+    });
+
+    $apiKey.addEventListener('input', () => {
+      if ($remember.checked) {
+        localStorage.setItem('pg_apikey', $apiKey.value);
+      }
+    });
+
+    /* ========================================
+       Error Display
+       ======================================== */
+    function showError(msg) {
+      $error.textContent = msg;
+      $error.classList.add('visible');
+    }
+
+    function clearError() {
+      $error.textContent = '';
+      $error.classList.remove('visible');
+    }
+
+    /* ========================================
+       Parse AI Response
+       ======================================== */
+    function parseResponse(text) {
+      // Primary: match by 【】 headers (user's system prompt format)
+      const designMatch = text.match(/【视觉设计方案】\s*([\s\S]*?)(?=【中文Prompt】)/);
+      const zhMatch     = text.match(/【中文Prompt】\s*([\s\S]*?)(?=【英文Prompt】)/);
+      const enMatch     = text.match(/【英文Prompt】\s*([\s\S]*?)(?=【Negative Prompt】)/);
+      const negMatch    = text.match(/【Negative Prompt】\s*([\s\S]*?)$/);
+
+      if (designMatch || zhMatch || enMatch || negMatch) {
+        return {
+          design: (designMatch ? designMatch[1] : '').trim(),
+          zh:     (zhMatch     ? zhMatch[1]     : '').trim(),
+          en:     (enMatch     ? enMatch[1]     : '').trim(),
+          neg:    (negMatch    ? negMatch[1]    : '').trim(),
+        };
+      }
+
+      // Fallback: try to split by "---" (4 parts)
+      const parts = text.split(/\n---\n|\n---\r\n|---\n|---\r\n/);
+      if (parts.length >= 4) {
+        return {
+          design: parts[0].trim(),
+          zh:     parts[1].trim(),
+          en:     parts[2].trim(),
+          neg:    parts[3].trim(),
+        };
+      }
+
+      // Last resort: return raw text
+      return { design: text.trim(), zh: '', en: '', neg: '' };
+    }
+
+    /* ========================================
+       Generate
+       ======================================== */
+    $genBtn.addEventListener('click', generate);
+
+    async function generate() {
+      clearError();
+
+      // Validate
+      const desc = $desc.value.trim();
+      if (!desc) {
+        showError('请先输入你的想法描述');
+        $desc.focus();
+        return;
+      }
+
+      const apiKey = $apiKey.value.trim();
+      if (!apiKey) {
+        showError('请输入 API Key');
+        $apiKey.focus();
+        return;
+      }
+
+      // Loading state
+      $genBtn.classList.add('loading');
+      $genBtn.disabled = true;
+      $results.classList.remove('visible');
+
+      const config = API_CONFIG[provider];
+      const systemPrompt = buildSystemPrompt(style);
+
+      try {
+        const response = await fetch(config.endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: config.model,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: `用户描述：${desc}\n\n选择风格：${style}\n\n请严格按照输出格式要求生成内容。` },
+            ],
+            temperature: 0.7,
+            max_tokens: 2000,
+          }),
+        });
+
+        if (!response.ok) {
+          const err = await response.json().catch(() => ({}));
+          const msg = err.error?.message || `API 请求失败 (${response.status})`;
+          throw new Error(msg);
+        }
+
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content;
+
+        if (!content) {
+          throw new Error('AI 未返回有效内容，请重试');
+        }
+
+        // Parse
+        const parsed = parseResponse(content);
+
+        // Display
+        document.getElementById('content-design').textContent = parsed.design || '(未解析到内容)';
+        document.getElementById('content-zh').textContent     = parsed.zh     || '(未解析到内容)';
+        document.getElementById('content-en').textContent     = parsed.en     || '(未解析到内容)';
+        document.getElementById('content-neg').textContent    = parsed.neg    || '(未解析到内容)';
+        $results.classList.add('visible');
+        $results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      } catch (err) {
+        showError(err.message || '生成失败，请检查网络连接和 API Key');
+      } finally {
+        $genBtn.classList.remove('loading');
+        $genBtn.disabled = false;
+      }
+    }
+
+    /* ========================================
+       Copy to Clipboard
+       ======================================== */
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.copy-btn');
+      if (!btn) return;
+
+      const targetId = btn.dataset.target;
+      const content = document.getElementById(targetId)?.textContent;
+      if (!content) return;
+
+      navigator.clipboard.writeText(content).then(() => {
+        // Visual feedback
+        btn.classList.add('copied');
+        const icon = btn.querySelector('.copy-icon');
+        const originalIcon = icon.textContent;
+        icon.textContent = '✓';
+        const originalText = btn.childNodes[1]?.textContent || '复制';
+        btn.childNodes[1].textContent = ' 已复制';
+
+        setTimeout(() => {
+          btn.classList.remove('copied');
+          icon.textContent = originalIcon;
+          btn.childNodes[1].textContent = originalText;
+        }, 2000);
+      }).catch(() => {
+        // Fallback for older browsers
+        const textarea = document.createElement('textarea');
+        textarea.value = content;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(textarea);
+        showError('已尝试复制，请手动检查是否成功');
+      });
+    });
+
+    /* ========================================
+       Keyboard shortcut: Ctrl+Enter to generate
+       ======================================== */
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        if (!$genBtn.disabled) generate();
+      }
+    });
+
+    // Initialize
+    init();
+  })();
+  </script>
+</body>
+</html>
